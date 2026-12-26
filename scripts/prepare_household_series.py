@@ -93,6 +93,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--describe", action="store_true", help="Print source columns and sample rows only.")
     parser.add_argument("--month-column", help="Exact column containing a date/month value.")
+    parser.add_argument("--year-column", help="Optional year field when year and month are separate columns.")
+    parser.add_argument("--month-number-column", help="Optional numeric month field when year and month are separate columns.")
     parser.add_argument("--value-column", help="Exact numeric consumption column.")
     parser.add_argument("--grid-column", help="Optional grid/location column (documented in output).")
     parser.add_argument("--grid-code", help="Optional one-grid filter; requires --grid-column.")
@@ -124,10 +126,16 @@ def main(argv=None):
         ):
             value_col = value_candidates[0][1]
 
-    if month_col not in df.columns if month_col else True:
+    if args.year_column or args.month_number_column:
+        if not (args.year_column and args.month_number_column):
+            raise SystemExit("Supply both --year-column and --month-number-column.")
+        if args.year_column not in df.columns or args.month_number_column not in df.columns:
+            raise SystemExit("The supplied year/month columns were not found in the CSV header.")
+        month_col = f"{args.year_column} + {args.month_number_column}"
+    elif month_col not in df.columns if month_col else True:
         raise SystemExit(
             "Could not safely identify the month column. Available columns are printed above. "
-            "Re-run with --month-column \"EXACT COLUMN NAME\"."
+            "Re-run with --month-column \"EXACT COLUMN NAME\" or supply --year-column and --month-number-column."
         )
     if value_col not in df.columns if value_col else True:
         raise SystemExit(
@@ -144,7 +152,16 @@ def main(argv=None):
         df = df[df[args.grid_column].astype(str) == str(args.grid_code)].copy()
         print(f"Filtered grid {args.grid_code}: {len(df):,} of {before:,} rows")
 
-    dates = parse_month_values(df[month_col])
+    if args.year_column and args.month_number_column:
+        year_values = pd.to_numeric(df[args.year_column], errors="coerce")
+        month_values = pd.to_numeric(df[args.month_number_column], errors="coerce")
+        valid_months = month_values.between(1, 12)
+        dates = pd.to_datetime(
+            {"year": year_values, "month": month_values.where(valid_months), "day": 1},
+            errors="coerce",
+        )
+    else:
+        dates = parse_month_values(df[month_col])
     numeric_values = pd.to_numeric(
         df[value_col].astype(str).str.replace(" ", "", regex=False).str.replace(",", ".", regex=False),
         errors="coerce",
