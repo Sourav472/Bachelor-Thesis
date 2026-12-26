@@ -1,34 +1,33 @@
-# Lithuanian Electricity Generation: Reproducible Data Analysis
+# Lithuania Wind and Solar Electricity Generation
 
 ## Research question
-**How does Lithuania's national electricity generation change over time, and what contribution do wind and solar power make to the generation mix?**
+**How do actual wind and solar electricity generation levels in Lithuania vary over time, and how do their generation patterns compare?**
 
-This project retrieves real, public electricity-generation observations from AB Litgrid, documents the source, cleans the downloaded data, and creates exploratory outputs.
+The project uses the public AB Litgrid Open Data API to retrieve actual national wind and solar electricity generation observations, clean the returned records, combine them by timestamp, and create descriptive visualizations.
 
-## Data source
-- Provider: AB Litgrid.
-- Official open-data catalogue: https://www.litgrid.eu/atviru-duomenu-rinkiniai
-- Dataset: **Faktinė nacionalinė saulės elektrinių gamyba** (Litgrid dataset ID 102). The page's embedded table describes the national generation series and its component series, including planned and actual national production, wind, solar, hydro, pumped-storage, storage, thermal and other sources.
-- Official dataset page: https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-saules-elektriniu-gamyba
-- API endpoint documented by Litgrid: https://openapi.litgrid.eu/v1/kategorijos/gamyba/102
-- Additional official source: ENTSO-E Transparency Platform, https://transparency.entsoe.eu/
+## Verified data sources
+Litgrid provides public, unauthenticated API access. According to its API instructions, requests use the base URL `https://openapi.litgrid.eu/v1`; complete dataset records are retrieved through `GET /kategorijos/{group}/{datasetId}`. Optional date filters are `fromUtc` and `toUtc` (ISO 8601 UTC strings); `order` accepts `asc` or `desc`. The documented records contain `id`, `value`, `ltu`, and `utc` fields. The public API has a shared rate limit, so this project requests each series once per run.
 
-The Litgrid page displays measurements in MW at 15-minute intervals. Confirm the exact API response schema and available period when running the code; do not infer units or series labels from column position alone.
+| Series | Litgrid dataset ID | Official page |
+|---|---:|---|
+| Actual national solar generation | 102 | https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-saules-elektriniu-gamyba |
+| Actual national wind generation | 106 | https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-vejo-elektriniu-gamyba |
 
-## Research objectives
-1. Retrieve the Litgrid public data.
-2. Preserve the raw response and document retrieval metadata.
-3. Inspect and normalize the time and measurement fields.
-4. Calculate descriptive summaries for the observed series.
-5. Visualize generation patterns over time and compare the available generation categories.
+API endpoints:
+- Solar: https://openapi.litgrid.eu/v1/kategorijos/gamyba/102
+- Wind: https://openapi.litgrid.eu/v1/kategorijos/gamyba/106
+- API instructions: https://www.litgrid.eu/wp-content/uploads/2026/05/Open-data-API-instrukcijos.pdf
+- Open data catalogue: https://www.litgrid.eu/atviru-duomenu-rinkiniai
 
-## Repository structure
+Litgrid's catalogue describes these series as national generation, including generation in the distribution network. The public chart displays power in MW at 15-minute intervals. The API documentation distinguishes local time (`ltu`) and UTC (`utc`); the analysis retains both where supplied.
+
+## Project structure
 ```text
 Bachelor-Thesis/
 ├── data/
 │   └── README.md
 ├── notebooks/
-│   └── 01_litgrid_generation_analysis.ipynb
+│   └── 01_litgrid_wind_solar_analysis.ipynb
 ├── scripts/
 │   ├── config.py
 │   ├── fetch_litgrid.py
@@ -42,14 +41,16 @@ Bachelor-Thesis/
 └── README.md
 ```
 
-## Run locally
-Python 3.10 or newer is recommended.
+## Run the analysis
+Python 3.10+ is recommended. Run these commands from the repository root.
 
 ```bash
 python -m venv .venv
-# Windows PowerShell:
+
+# Windows PowerShell
 .venv\Scripts\Activate.ps1
-# macOS/Linux:
+
+# macOS / Linux
 source .venv/bin/activate
 
 pip install -r requirements.txt
@@ -58,21 +59,41 @@ python scripts/process_and_plot.py
 jupyter notebook
 ```
 
-Then open `notebooks/01_litgrid_generation_analysis.ipynb` and run all cells.
+Open `notebooks/01_litgrid_wind_solar_analysis.ipynb` and select **Run All**.
 
-## Reproducibility notes
-- Edit date range and dataset settings in `scripts/config.py`.
-- The original API response is retained in `data/`; processing output is saved separately.
-- The script records retrieval details and prints the resulting columns, row count and missing-value summary.
-- Generated figures are saved in `figures/`.
-- Commit code and analysis changes with meaningful Git messages.
-- Never commit API keys, passwords, or other credentials.
+The default retrieval window is the most recent 30 complete days in UTC. Change `DAYS_BACK` in `scripts/config.py` to retrieve a different window. The fetch script saves the original API JSON responses in `data/`; the processing script creates:
+- `data/litgrid_wind_solar_processed.csv`
+- `data/daily_summary.csv`
+- `figures/wind_solar_generation_timeseries.png`
+- `figures/daily_mean_generation.png`
 
-## Limitations
-This is a descriptive time-series study, not a causal analysis. Availability and schema of public API data may change. Always validate the live response, field descriptions, units, timestamps and time zone before reporting results. A successful download is not itself a research finding; interpretations must be based on the observations retrieved when the analysis is run.
+## Method
+1. Retrieve the two Litgrid series using their documented dataset IDs and UTC date filters.
+2. Preserve each unmodified API response for traceability.
+3. Validate and parse the timestamp and measured-value fields.
+4. Join wind and solar records by UTC timestamp.
+5. Check missing values and duplicate timestamps.
+6. Calculate daily mean generation (MW) and create time-series and comparison plots.
+
+## Reproducibility and interpretation
+- The code always retrieves live data when run; it does not manufacture sample observations.
+- Record the retrieval period and retrieval date for any report or exam demonstration.
+- Verify that both API requests succeeded and inspect the first few rows before interpreting the output.
+- Interpret negative, zero, or missing values according to Litgrid's metadata; do not silently replace them.
+- These are power measurements in MW, not energy totals in MWh.
+- The analysis is descriptive and does not establish causal relationships.
+- Do not commit credentials or secrets. Litgrid's documented open API does not require an API key.
+
+## What to demonstrate in the exam
+1. Open `scripts/fetch_litgrid.py` and explain the two API requests.
+2. Run `python scripts/fetch_litgrid.py` and show the raw JSON files created in `data/`.
+3. Run `python scripts/process_and_plot.py` and show the processed CSV, daily summary and figures.
+4. Open the notebook, run all cells, and explain the research question, data fields, cleaning and plots.
+
+**Execution note:** The repository contains live-data retrieval and processing code. Run it on a computer with internet access before the exam to confirm the API response and generate current data outputs. No analysis results are asserted until the live data have been retrieved and processed.
 
 ## References
-- AB Litgrid, Open data sets: https://www.litgrid.eu/atviru-duomenu-rinkiniai
-- AB Litgrid, Actual national solar generation dataset page: https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-saules-elektriniu-gamyba
-- Litgrid API endpoint: https://openapi.litgrid.eu/v1/kategorijos/gamyba/102
-- ENTSO-E Transparency Platform: https://transparency.entsoe.eu/
+- AB Litgrid, open data catalogue: https://www.litgrid.eu/atviru-duomenu-rinkiniai
+- AB Litgrid, actual national solar generation: https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-saules-elektriniu-gamyba
+- AB Litgrid, actual national wind generation: https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-vejo-elektriniu-gamyba
+- AB Litgrid, Open Data API instructions: https://www.litgrid.eu/wp-content/uploads/2026/05/Open-data-API-instrukcijos.pdf
