@@ -67,7 +67,8 @@ def detect_value_column(df):
 def parse_month_values(values):
     parsed = pd.to_datetime(values, errors="coerce", dayfirst=True)
     if parsed.notna().sum() < max(1, int(len(values) * 0.5)):
-        text = values.astype(str).str.lower()
+        text = (values.astype(str).str.lower().str.normalize("NFKD")
+                .str.encode("ascii", errors="ignore").str.decode("ascii"))
         # Support common Lithuanian month names if the source displays names.
         replacements = {
             "sausio": "january", "sausis": "january",
