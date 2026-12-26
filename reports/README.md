@@ -1,10 +1,3 @@
 # Reports
 
-Store the final research report and exam notes here. Record:
-- date and time of data retrieval;
-- UTC query period;
-- Litgrid dataset IDs used (wind 106, solar 102);
-- number of observations and missing values;
-- field units and time zone;
-- methodological choices and limitations;
-- figures and conclusions that are directly supported by the retrieved data.
+Place the written thesis report, exam notes and results here. Record the data retrieval date, resource version, selected dataset columns and units, processing decisions, missing/negative-value handling, validation period, MAE/RMSE/sMAPE, and model limitations.
