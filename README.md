@@ -1,98 +1,159 @@
-# Lithuania Wind and Solar Electricity Generation
+# Development of an Interactive Electricity Consumption Analysis and Forecasting System in Lithuania
 
-## Research question
-**How do actual wind and solar electricity generation levels in Lithuania vary over time, and how do their generation patterns compare?**
+## Thesis focus
+This repository implements a reproducible prototype for analysing and forecasting electricity consumption in Lithuania.
 
-The project uses the public AB Litgrid Open Data API to retrieve actual national wind and solar electricity generation observations, clean the returned records, combine them by timestamp, and create descriptive visualizations.
+### Main research question
+**How accurately can monthly household electricity consumption in Lithuania be forecast from historical consumption patterns, and how can the results be presented in an interactive analysis dashboard?**
 
-## Verified data sources
-Litgrid provides public, unauthenticated API access. According to its API instructions, requests use the base URL `https://openapi.litgrid.eu/v1`; complete dataset records are retrieved through `GET /kategorijos/{group}/{datasetId}`. Optional date filters are `fromUtc` and `toUtc` (ISO 8601 UTC strings); `order` accepts `asc` or `desc`. The documented records contain `id`, `value`, `ltu`, and `utc` fields. The public API has a shared rate limit, so this project requests each series once per run.
+### Supporting questions
+1. What monthly and seasonal patterns can be identified in the household electricity-consumption data?
+2. How does a machine-learning forecasting model compare with a seasonal-naive benchmark?
+3. How do household consumption records differ in scope, frequency and units from Litgrid's national system-consumption data?
 
-| Series | Litgrid dataset ID | Official page |
-|---|---:|---|
-| Actual national solar generation | 102 | https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-saules-elektriniu-gamyba |
-| Actual national wind generation | 106 | https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-vejo-elektriniu-gamyba |
+## Data sources
 
-API endpoints:
-- Solar: https://openapi.litgrid.eu/v1/kategorijos/gamyba/102
-- Wind: https://openapi.litgrid.eu/v1/kategorijos/gamyba/106
+### Primary dataset — ESO household electricity consumption
+The primary forecasting dataset is published by the State Data Agency of Lithuania on the Lithuanian Open Data Portal. It contains ESO natural-person (household) electricity-consumption records:
+- Dataset: **Fizinių asmenų elektros energijos suvartojimo duomenys**.
+- Dataset ID: **2740**.
+- Resource version used for the published CSV link: **841**.
+- Official metadata page: https://data.gov.lt/datasets/2740/?resource_version=841
+- Direct CSV resource: https://data.gov.lt/datasets/2740/versions/841/dynamic-resource/FizAsmElektraSuvartojimas/csv/download/
+- Data period stated in the catalogue: from **1 January 2019**.
+- Frequency: monthly.
+- Geography: 1 km grid cells in Lithuania's LKS-94 coordinate system.
+- Publisher: State Data Agency; original data provider: ESO.
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0).
+
+The portal describes encrypted customer/object identifiers and warns that negative readings can occur after meter corrections. It also notes that declared consumption may differ from actual use where declarations are incorrect or household solar installations are present. These caveats are documented and not silently removed by the processing code.
+
+**Important schema note:** the portal page exposes the dataset and download formats but does not make the column names/measurement unit clear in the text view. The downloader therefore preserves the original CSV, and the preparation script prints the column names and tries to identify the month and consumption fields. If automatic detection is ambiguous, pass the exact field names as command-line options after inspecting the header. Do not assume a unit until it is confirmed from the downloaded resource schema.
+
+### System-level comparison — Litgrid actual national consumption
+Litgrid provides public electricity-system information separately from the household dataset:
+- Official system-data dashboard: https://www.litgrid.eu/sistemos-duomenys?data-set-category=vartojimas&data-sets=192
+- Public open-data API base: https://openapi.litgrid.eu/v1
 - API instructions: https://www.litgrid.eu/wp-content/uploads/2026/05/Open-data-API-instrukcijos.pdf
-- Open data catalogue: https://www.litgrid.eu/atviru-duomenu-rinkiniai
+- Selected system series: **actual national electricity consumption**, dashboard dataset ID **192**.
+- The dashboard reports national demand in MW at 15-minute intervals in its current view.
 
-Litgrid's catalogue describes these series as national generation, including generation in the distribution network. The public chart displays power in MW at 15-minute intervals. The API documentation distinguishes local time (`ltu`) and UTC (`utc`); the analysis retains both where supplied.
+Litgrid's API is public and does not require an API key. The API instructions describe GET endpoints under /kategorijos/{group}/{datasetId} and fromUtc / toUtc UTC filters. The script discovers the category group, then requests dataset 192. National system consumption is a different measure and time scale from the household ESO data; it is processed as a comparison series and is **not** added to household consumption totals.
 
-## Project structure
-```text
+### Optional independent comparison — ENTSO-E
+ENTSO-E's Transparency Platform can provide Lithuania's actual total load time series:
+- Platform: https://transparency.entsoe.eu/
+- API endpoint: https://web-api.tp.entsoe.eu/api
+- Lithuania bidding-zone code: 10YLT-1001A0008Q.
+- Actual Total Load API parameters used by the optional script: document type A65, process type A16.
+
+ENTSO-E API access requires a registered account and a security token. Create .env from .env.example and set ENTSOE_API_TOKEN. The ENTSO-E access instructions explain that API access must be requested after registration: https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188-How-to-get-security-token
+
+## Repository structure
+\`\`\`text
 Bachelor-Thesis/
+├── app.py
 ├── data/
-│   └── README.md
+│   ├── raw/                 # downloaded original source files (not committed)
+│   └── processed/           # clean series and forecast output (not committed)
+├── figures/                 # charts generated by scripts
 ├── notebooks/
-│   └── 01_litgrid_wind_solar_analysis.ipynb
-├── scripts/
-│   ├── config.py
-│   ├── fetch_litgrid.py
-│   └── process_and_plot.py
-├── figures/
-│   └── README.md
+│   └── 01_household_consumption_forecasting.ipynb
 ├── reports/
-│   └── README.md
-├── requirements.txt
+│   ├── methodology.md
+│   └── literature_references.md
+├── scripts/
+│   ├── download_household_data.py
+│   ├── prepare_household_series.py
+│   ├── train_forecast.py
+│   ├── fetch_litgrid_load.py
+│   └── fetch_entsoe_actual_load.py
+├── .env.example
 ├── .gitignore
-└── README.md
-```
+└── requirements.txt
+\`\`\`
 
-## Run the analysis
-Python 3.10+ is recommended. Run these commands from the repository root.
+## Quick start — household analysis and forecast
+Use Python 3.10 or later. Run commands from the repository root.
 
-```bash
-python -m venv .venv
-
-# Windows PowerShell
+\`\`\`powershell
+# 1. Create and activate a virtual environment (Windows PowerShell)
+py -m venv .venv
 .venv\Scripts\Activate.ps1
 
-# macOS / Linux
-source .venv/bin/activate
-
+# 2. Install the project dependencies
 pip install -r requirements.txt
-python scripts/fetch_litgrid.py
-python scripts/process_and_plot.py
-jupyter notebook
-```
 
-Open `notebooks/01_litgrid_wind_solar_analysis.ipynb` and select **Run All**.
+# 3. Download the real ESO household dataset from data.gov.lt
+python scripts/download_household_data.py
 
-The default retrieval window is the most recent 30 complete days in UTC. Change `DAYS_BACK` in `scripts/config.py` to retrieve a different window. The fetch script saves the original API JSON responses in `data/`; the processing script creates:
-- `data/litgrid_wind_solar_processed.csv`
-- `data/litgrid_source_snapshot_2026-12-07.csv` — dated real-data excerpt for offline validation and exam fallback.\n- `data/daily_summary.csv`
-- `figures/wind_solar_generation_timeseries.png`
-- `figures/daily_mean_generation.png`
+# 4. Inspect the downloaded CSV columns and prepare the monthly series
+python scripts/prepare_household_series.py --describe
+python scripts/prepare_household_series.py
 
-## Offline demonstration fallback\nA selected historical excerpt of 26 real Litgrid table rows (7 December 2026, 09:15–15:30) is included in `data/litgrid_source_snapshot_2026-12-07.csv`. It can be processed without internet using:\n\n```bash\npython scripts/process_source_snapshot.py\n```\n\nThis fallback is explicitly a dated webpage snapshot, not a live API request. It is attributed in `data/README.md`.\n\n## Method\n1. Retrieve the two Litgrid series using their documented dataset IDs and UTC date filters.
-2. Preserve each unmodified API response for traceability.
-3. Validate and parse the timestamp and measured-value fields.
-4. Join wind and solar records by UTC timestamp.
-5. Check missing values and duplicate timestamps.
-6. Calculate daily mean generation (MW) and create time-series and comparison plots.
+# 5. Train, evaluate and create a 12-month forecast
+python scripts/train_forecast.py
 
-## Reproducibility and interpretation
-- The code always retrieves live data when run; it does not manufacture sample observations.
-- Record the retrieval period and retrieval date for any report or exam demonstration.
-- Verify that both API requests succeeded and inspect the first few rows before interpreting the output.
-- Interpret negative, zero, or missing values according to Litgrid's metadata; do not silently replace them.
-- These are power measurements in MW, not energy totals in MWh.
-- The analysis is descriptive and does not establish causal relationships.
-- Do not commit credentials or secrets. Litgrid's documented open API does not require an API key.
+# 6. Start the interactive dashboard
+streamlit run app.py
+\`\`\`
 
-## What to demonstrate in the exam
-1. Open `scripts/fetch_litgrid.py` and explain the two API requests.
-2. Run `python scripts/fetch_litgrid.py` and show the raw JSON files created in `data/`.
-3. Run `python scripts/process_and_plot.py` and show the processed CSV, daily summary and figures.
-4. Open the notebook, run all cells, and explain the research question, data fields, cleaning and plots.
+If column detection reports that it cannot safely choose the fields, copy the exact field names printed by --describe and run, for example:
+\`\`\`powershell
+python scripts/prepare_household_series.py --month-column "YOUR_MONTH_FIELD" --value-column "YOUR_CONSUMPTION_FIELD"
+\`\`\`
+Replace the quoted names with the real CSV column names. Do not copy the example placeholders literally.
 
-**Execution note:** The repository contains live-data retrieval and processing code. Run it on a computer with internet access before the exam to confirm the API response and generate current data outputs. No analysis results are asserted until the live data have been retrieved and processed.
+## Live Litgrid demonstration
+This downloads the actual national consumption series from Litgrid's public API (last 14 days by default):
+\`\`\`powershell
+python scripts/fetch_litgrid_load.py --days 14
+\`\`\`
+It saves the untouched JSON response and a cleaned CSV under data/raw/. The public series is system-level MW, not household billing consumption in kWh.
+
+## Optional ENTSO-E demonstration
+1. Register at https://transparency.entsoe.eu/.
+2. Request REST API access as described in the official ENTSO-E instructions.
+3. Create .env in the repository root and add your personal token:
+\`\`\`text
+ENTSOE_API_TOKEN=put_your_own_token_here
+\`\`\`
+4. Retrieve Lithuania's actual load:
+\`\`\`powershell
+python scripts/fetch_entsoe_actual_load.py --days 7
+\`\`\`
+Never commit .env or share your token.
+
+## Forecasting method
+The prototype aggregates the selected household-consumption value by month to create a national monthly series. It builds lag and calendar features, trains a Random Forest regression model and compares it with a seasonal-naive forecast (same month in the previous year). The last 12 available months are held out for a chronological test. Forecasts across this period are recursive, so each predicted value is fed into the next prediction instead of using future actual values. The model with lower validation MAE is used for the next 12 months.
+
+Evaluation measures:
+- MAE — mean absolute error.
+- RMSE — root mean squared error.
+- sMAPE — symmetric mean absolute percentage error (reported only where it is mathematically defined).
+
+The forecast is a research baseline, not a guaranteed prediction. The dashboard identifies the target as the source's consumption value; users must verify the exact measurement unit in the data schema before interpreting numerical values.
+
+## Outputs
+After the scripts run, the project creates:
+- data/raw/household_electricity_raw.csv
+- data/processed/monthly_household_consumption.csv
+- data/processed/forecast_next_12_months.csv
+- reports/model_metrics.json
+- figures/household_consumption_forecast.png
+- data/raw/litgrid_actual_national_consumption.json and .csv when the Litgrid script is run
+- data/raw/entsoe_actual_total_load.xml and .csv when the optional ENTSO-E script is run
+
+Downloaded and generated data are ignored by Git because the primary source can be large. The repository contains direct source links and reproducible code instead of committing a large copy of the dataset.
+
+## Reproducibility and research limitations
+- Download a fresh copy from the official source when running the analysis.
+- Preserve the original download; transformations create separate processed files.
+- Keep a record of the retrieval date, resource version, selected field names and units.
+- Do not silently delete negative values; inspect and document them in light of the source's meter-correction note.
+- The public household series is monthly and spatially aggregated to a 1 km grid. It cannot support individual household-level forecasting or claims about a specific named household.
+- Litgrid/ENTSO-E national system load is not equivalent to the ESO natural-person household dataset. Compare trends and definitions, but do not merge them as if they were the same population or measurement.
+- Actual model quality must be assessed from the downloaded data using chronological validation. No accuracy result is claimed before the code has been run.
 
 ## References
-- AB Litgrid, open data catalogue: https://www.litgrid.eu/atviru-duomenu-rinkiniai
-- AB Litgrid, actual national solar generation: https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-saules-elektriniu-gamyba
-- AB Litgrid, actual national wind generation: https://www.litgrid.eu/atviru-duomenu-rinkiniai/faktine-nacionaline-vejo-elektriniu-gamyba
-- AB Litgrid, Open Data API instructions: https://www.litgrid.eu/wp-content/uploads/2026/05/Open-data-API-instrukcijos.pdf
+See reports/literature_references.md for the thesis literature supplied for this project. The official source documentation is linked above.
