@@ -1,27 +1,34 @@
-# Data directory
+# Data sources
 
-## Primary: ESO household electricity consumption (dataset 2740)
+## ESO household electricity consumption
 
-Official source:
-https://data.gov.lt/datasets/2740/?resource_version=841
+The main dataset is published by the State Data Agency and supplied by ESO.
 
-Direct CSV download:
-https://data.gov.lt/datasets/2740/versions/841/dynamic-resource/FizAsmElektraSuvartojimas/csv/download/
+- [Dataset 2740 — natural-person electricity consumption](https://data.gov.lt/datasets/2740/?resource_version=841)
+- [CSV resource, version 841](https://data.gov.lt/datasets/2740/versions/841/dynamic-resource/FizAsmElektraSuvartojimas/csv/download/)
+- Monthly data from January 2019.
+- Geographic detail: 1 km grid cells.
+- Licence: CC BY 4.0.
 
-The portal states monthly records from 1 January 2019 on a 1 km LKS-94 grid. The publisher is the State Data Agency and the original source is ESO. The portal lists CC BY 4.0. It also notes that negative readings may occur due to meter corrections and that rooftop solar/declaration issues may cause reported values to differ from actual consumption.
+Download the source file:
 
-Run:
 ```bash
 python scripts/download_household_data.py
+```
+
+Inspect the CSV fields:
+
+```bash
 python scripts/prepare_household_series.py --describe
 ```
 
-The raw CSV is saved under data/raw/. It is intentionally not committed because the download is large and should be refreshed from the authoritative source. Confirm the exact date, consumption and unit columns against the downloaded header/schema. The preparation script accepts explicit column names if automatic detection is not unambiguous.
+The raw download is stored in this directory. The processed monthly series is saved in `data/processed/`.
 
-## Additional system-level context
+The dataset description notes that negative readings may occur after meter corrections and that recorded consumption may be affected by declarations and household solar generation. These cases should be considered when interpreting the analysis.
 
-- Litgrid actual national consumption dashboard: https://www.litgrid.eu/sistemos-duomenys?data-set-category=vartojimas&data-sets=192
-- Litgrid public API: https://openapi.litgrid.eu/v1
-- ENTSO-E Transparency Platform: https://transparency.entsoe.eu/
+## National electricity-system data
 
-Litgrid and ENTSO-E data represent national system load (MW, typically sub-hourly), not the household monthly consumption target. Keep the sources in separate files and analyses.
+- Litgrid: https://www.litgrid.eu/sistemos-duomenys?data-set-category=vartojimas&data-sets=192
+- ENTSO-E: https://transparency.entsoe.eu/
+
+The national electricity-system series are processed separately from the household dataset.
