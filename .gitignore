@@ -4,3 +4,10 @@ __pycache__/
 *.py[cod]
 .env
 .DS_Store
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+figures/*.png
+figures/*.jpg
+!figures/README.md
