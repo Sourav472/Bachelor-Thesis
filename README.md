@@ -63,12 +63,11 @@ Open `notebooks/01_litgrid_wind_solar_analysis.ipynb` and select **Run All**.
 
 The default retrieval window is the most recent 30 complete days in UTC. Change `DAYS_BACK` in `scripts/config.py` to retrieve a different window. The fetch script saves the original API JSON responses in `data/`; the processing script creates:
 - `data/litgrid_wind_solar_processed.csv`
-- `data/daily_summary.csv`
+- `data/litgrid_source_snapshot_2026-12-07.csv` — dated real-data excerpt for offline validation and exam fallback.\n- `data/daily_summary.csv`
 - `figures/wind_solar_generation_timeseries.png`
 - `figures/daily_mean_generation.png`
 
-## Method
-1. Retrieve the two Litgrid series using their documented dataset IDs and UTC date filters.
+## Offline demonstration fallback\nA selected historical excerpt of 26 real Litgrid table rows (7 December 2026, 09:15–15:30) is included in `data/litgrid_source_snapshot_2026-12-07.csv`. It can be processed without internet using:\n\n```bash\npython scripts/process_source_snapshot.py\n```\n\nThis fallback is explicitly a dated webpage snapshot, not a live API request. It is attributed in `data/README.md`.\n\n## Method\n1. Retrieve the two Litgrid series using their documented dataset IDs and UTC date filters.
 2. Preserve each unmodified API response for traceability.
 3. Validate and parse the timestamp and measured-value fields.
 4. Join wind and solar records by UTC timestamp.
